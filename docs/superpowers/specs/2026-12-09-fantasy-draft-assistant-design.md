@@ -11,6 +11,9 @@ The user makes every decision. A trade analyzer reuses the same machinery.
 - Live draft board: enter picks as they happen; see available players and roster needs by position.
 - Advisor: LLM turns computed signals into short plain-language pointers, including
   when a reach or risk is justified.
+- Mock draft mode: practice drafts against computer-controlled opponents (value-based
+  picks with randomness, filling roster needs) so the user can rehearse and test the advice.
+  Real drafts never auto-pick.
 - Trade analyzer: compare two sides, show value and positional impact on the user's roster.
 - Sport-agnostic core; hockey is the first sport plugin.
 

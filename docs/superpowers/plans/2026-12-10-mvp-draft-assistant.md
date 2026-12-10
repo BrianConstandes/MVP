@@ -43,6 +43,7 @@ src/mvp/signals.py       Signals dataclass + compute_signals
 src/mvp/draft.py         DraftState
 src/mvp/advisor.py       context builder, LLM client, advise
 src/mvp/trade.py         analyze_trade
+src/mvp/mockdraft.py     computer opponents for practice drafts
 src/mvp/web.py           HTTP server + pages
 data/sample_players.json small fixture used by tests and demo
 tests/test_*.py          one test file per module
@@ -152,22 +153,37 @@ tests/test_*.py          one test file per module
 - [ ] **Step 4: Run** — Expected: PASS.
 - [ ] **Step 5: Commit** `feat: trade analyzer`.
 
-### Task 8: Web app with setup gate
+### Task 8: Mock draft engine
+
+**Files:**
+- Create: `src/mvp/mockdraft.py`, `tests/test_mockdraft.py`
+
+**Interfaces:**
+- Consumes: `DraftState`, value dict from Task 3.
+- Produces: `auto_pick(state:DraftState, team_slot:int, values:dict[int,float], rng:random.Random, noise:float=0.15)->int` (returns a chosen available player id; picks by value with random noise, preferring positions that team still needs); `run_until_user(state:DraftState, user_slot:int, values:dict[int,float], rng:random.Random)->list[int]` (records computer picks until it is the user's turn or the draft ends; returns the ids picked).
+
+- [ ] **Step 1: Write failing tests** (seeded `random.Random`): `test_auto_pick_returns_available_player`; `test_zero_noise_picks_top_value_at_a_needed_position`; `test_auto_pick_prefers_needed_position`; `test_same_seed_same_draft` (determinism); `test_run_until_user_stops_on_users_turn`; `test_run_until_user_completes_draft_after_users_last_pick`; `test_no_player_picked_twice_over_full_mock`.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3: Implement** both functions. Noise multiplies each candidate's value by `1 + rng.uniform(-noise, noise)`; candidates at positions with no open starter or bench slot are skipped unless nothing else remains.
+- [ ] **Step 4: Run** — Expected: PASS.
+- [ ] **Step 5: Commit** `feat: mock draft engine`.
+
+### Task 9: Web app with setup gate and mock mode
 
 **Files:**
 - Create: `src/mvp/web.py`, `run.py`, `tests/test_web.py`
 
 **Interfaces:**
 - Consumes: everything above.
-- Produces: `make_app(players:list[Player], current_season:int, client:LLMClient|None)->WSGI-style handler` served by `http.server` from `run.py`. Routes: `GET /` redirects to `/setup` until settings exist; `GET/POST /setup` (preset buttons Yahoo/ESPN plus manual form, unverified notice on presets); `GET /draft` (available players with values, needs, signals); `POST /draft/pick`; `POST /draft/advice` (returns advisor text, or an "advisor unavailable" message on `AdvisorError`); `GET/POST /trade`.
+- Produces: `make_app(players:list[Player], current_season:int, client:LLMClient|None)->WSGI-style handler` served by `http.server` from `run.py`. Routes: `GET /` redirects to `/setup` until settings exist; `GET/POST /setup` (preset buttons Yahoo/ESPN plus manual form, unverified notice on presets); `GET /draft` (available players with values, needs, signals); `POST /draft/pick`; `POST /draft/advice` (returns advisor text, or an "advisor unavailable" message on `AdvisorError`); `GET/POST /trade`; `POST /mock/start` (user picks a draft slot, computer teams auto-draft up to the user's turn); in mock mode `POST /draft/pick` records the user's pick then calls `run_until_user`, and the page shows a "MOCK DRAFT" banner and a restart button. Real-draft mode never auto-picks.
 
-- [ ] **Step 1: Write failing tests** with the app called directly: `test_root_redirects_to_setup_without_settings`; `test_draft_page_blocked_before_setup`; `test_choosing_preset_unlocks_draft`; `test_pick_updates_available`; `test_advice_failure_shows_message_and_page_still_works`; `test_trade_route_returns_verdict`.
+- [ ] **Step 1: Write failing tests** with the app called directly: `test_root_redirects_to_setup_without_settings`; `test_draft_page_blocked_before_setup`; `test_choosing_preset_unlocks_draft`; `test_pick_updates_available`; `test_advice_failure_shows_message_and_page_still_works`; `test_trade_route_returns_verdict`; `test_mock_start_auto_drafts_until_users_slot`; `test_mock_pick_advances_to_next_user_turn`; `test_real_draft_never_auto_picks`.
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement** the app with plain HTML forms (phone-friendly, single column). Persist settings to `league.json` in the working directory.
 - [ ] **Step 4: Run** the full suite `python3 -m unittest discover -s tests` — Expected: all PASS. Then `python3 run.py --sample` and load `/` manually to confirm the setup screen appears.
 - [ ] **Step 5: Commit** `feat: web app with league setup gate`.
 
-### Task 9: Live data and README usage
+### Task 10: Live data and README usage
 
 **Files:**
 - Modify: `src/mvp/data.py`, `README.md`
@@ -180,6 +196,6 @@ tests/test_*.py          one test file per module
 
 ## Self-Review
 
-- Spec coverage: setup gate (T1, T8), value formula (T3), signals (T4), draft board and needs (T5), advisor with reach/risk (T6), trade analyzer (T7), sport-agnostic core (File Structure, constraint), data source (T2, T9). Non-goals are untouched.
+- Spec coverage: setup gate (T1, T9), value formula (T3), signals (T4), draft board and needs (T5), advisor with reach/risk (T6), trade analyzer (T7), mock draft mode (T8, T9), sport-agnostic core (File Structure, constraint), data source (T2, T10). Non-goals are untouched.
 - Type consistency: `Player`/`SeasonLine`/`LeagueSettings` defined in T1 and used unchanged; `value_all` returns `dict[int,float]` consumed by T6/T7; `Signals` defined in T4 consumed in T6.
 - Review Focus tests are placed in T2 (trade/missing data fixtures), T3 (goalies, one season), T4 (rookie, unknown PP, mid-season trade), T5 (draft over-run), T6/T8 (LLM failure).
